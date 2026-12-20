@@ -24,6 +24,20 @@ class TestGroupBy:
         eng = result[result["department"] == "Engineering"]["salary"].iloc[0]
         assert eng == 180000
 
+    def test_sum_keeps_rows_with_missing_group_values(self):
+        df = pd.DataFrame(
+            {
+                "region": ["North", "South", None, "North", None, "South"],
+                "quarter": ["Q1", "Q1", "Q1", "Q2", "Q2", None],
+                "amount": [100, 200, 300, 50, 150, 400],
+            }
+        )
+
+        result = group_by(df, ["region"], "amount", "sum")
+
+        assert result.loc[result["region"].isna(), "amount"].iloc[0] == 450
+        assert result["amount"].sum() == 1200
+
     def test_mean(self, sample_df):
         result = group_by(sample_df, ["department"], "age", "mean")
         eng = result[result["department"] == "Engineering"]["age"].iloc[0]

@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from fastapi import HTTPException
 
+from app.schemas import FilterParameters
 from app.services.transformation_service import (
     TransformationError,
     add_column,
@@ -159,6 +160,41 @@ class TestFilter:
         result = apply_filter(df, "c", "contains", "a.b")
         assert len(result) == 1
         assert result.iloc[0]["c"] == "a.b"
+
+    def test_filter_contains_numeric_float_values_as_displayed_and_excludes_nulls(self):
+        df = pd.DataFrame({"qty": [15.0, 27.0, None, 33.0]})
+
+        assert apply_filter(df, "qty", "contains", "0").empty
+        assert apply_filter(df, "qty", "contains", "nan").empty
+
+    def test_filter_contains_keeps_real_decimal_text(self):
+        df = pd.DataFrame({"price": [10.5, 20.0, None, 30.05]})
+
+        assert apply_filter(df, "price", "contains", ".")["price"].tolist() == [10.5, 30.05]
+
+    def test_filter_replay_preserves_legacy_float_text_matching(self):
+        df = pd.DataFrame({"id": [1, 2, 3], "qty": [15.0, None, 20.0]})
+        old_details = {"parameters": {"column": "qty", "condition": "contains", "value": "0"}}
+
+        legacy = apply_logged_transformation(df, "filter", old_details)
+        assert legacy["id"].tolist() == [1, 3]
+
+        new_details = {
+            "parameters": {
+                "column": "qty",
+                "condition": "contains",
+                "value": "0",
+                "numeric_text": "display",
+            }
+        }
+        assert apply_logged_transformation(df, "filter", new_details)["id"].tolist() == [3]
+
+    def test_filter_records_display_format_but_does_not_allow_client_override(self):
+        assert FilterParameters(column="qty", condition="contains", value="0").numeric_text == "display"
+        assert (
+            FilterParameters(column="qty", condition="contains", value="0", numeric_text=None).numeric_text == "display"
+        )
+        assert FilterParameters(column="qty", condition="=", value="0").numeric_text is None
 
     def test_filter_invalid_condition(self, sample_df):
         with pytest.raises(TransformationError, match="Unsupported"):
@@ -1297,6 +1333,24 @@ class TestPivotTable:
         result = pivot_table(pivot_df, "city", "sales", column="product", aggfunc="sum")
         assert list(result.columns) == ["city", "A", "B"]
         assert result.columns.name is None
+
+    def test_pivot_keeps_rows_with_missing_index_or_pivot_values(self):
+        df = pd.DataFrame(
+            {
+                "region": ["North", "South", None, "North", None, "South"],
+                "quarter": ["Q1", "Q1", "Q1", "Q2", "Q2", None],
+                "amount": [100, 200, 300, 50, 150, 400],
+            }
+        )
+
+        result = pivot_table(df, "region", "amount", column="quarter", aggfunc="sum")
+        missing_region = result[result["region"].isna()].iloc[0]
+        south = result[result["region"] == "South"].iloc[0]
+
+        assert missing_region["Q1"] == 300
+        assert missing_region["Q2"] == 150
+        assert south["nan"] == 400
+        assert result[["Q1", "Q2", "nan"]].sum().sum() == 1200
 
     def test_pivot_rejects_empty_index(self, pivot_df):
         with pytest.raises(TransformationError, match="At least one index column is required"):

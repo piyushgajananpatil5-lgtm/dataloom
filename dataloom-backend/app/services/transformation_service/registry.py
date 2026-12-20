@@ -69,7 +69,12 @@ TRANSFORMATION_REGISTRY: dict[OperationType, TransformationSpec] = {
         label="Filter",
         params_field="parameters",
         missing_error="Filter parameters required",
-        build_args=lambda d: (d["parameters"]["column"], d["parameters"]["condition"], d["parameters"]["value"]),
+        build_args=lambda d: (
+            d["parameters"]["column"],
+            d["parameters"]["condition"],
+            d["parameters"]["value"],
+            d["parameters"].get("numeric_text"),
+        ),
     ),
     OperationType.sort: TransformationSpec(
         func="apply_sort",

@@ -461,6 +461,7 @@ const HomeScreen = () => {
         navigate(`/workspace/${projectId}`);
       } else {
         showToast("Error: Project ID is undefined.", "error");
+        return;
       }
     } catch (error) {
       if (controller.signal.aborted) {
@@ -471,9 +472,9 @@ const HomeScreen = () => {
       console.error("Error uploading file:", error);
       const message =
         uploadLimitError(error, fileUpload, maxUploadSizeBytes) ||
-        (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        "Error uploading file. Please try again.";
+        getErrorMessage(error, "Error uploading file. Please try again.");
       showToast(message, "error");
+      return;
     } finally {
       uploadAbortRef.current = null;
       setUploadProgress(null);

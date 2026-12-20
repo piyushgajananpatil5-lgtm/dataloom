@@ -74,6 +74,31 @@ class TestMathTransformFunctions:
         assert res["val"].dtype == "int64"
         assert res["val"].tolist() == [42, 100]
 
+    @pytest.mark.parametrize(
+        ("dtype", "minimum", "expected"),
+        [
+            ("int8", -128, 128),
+            ("int16", -32768, 32768),
+            ("int32", -2147483648, 2147483648),
+            ("Int8", -128, 128),
+            ("Int16", -32768, 32768),
+            ("Int32", -2147483648, 2147483648),
+        ],
+    )
+    def test_abs_widens_small_integer_minimum(self, dtype, minimum, expected):
+        values = [minimum, -5]
+        if dtype[0].isupper():
+            values.append(pd.NA)
+        df = pd.DataFrame({"val": pd.Series(values, dtype=dtype)})
+
+        result = math_transform(df, column="val", func="abs")
+
+        assert str(result["val"].dtype) == "Int64"
+        assert result["val"].iloc[0] == expected
+        assert result["val"].iloc[1] == 5
+        if dtype[0].isupper():
+            assert pd.isna(result["val"].iloc[2])
+
     def test_exp_and_log1p(self):
         """Verify exp and log1p functions."""
         df = pd.DataFrame({"num": [0.0, 1.0]})

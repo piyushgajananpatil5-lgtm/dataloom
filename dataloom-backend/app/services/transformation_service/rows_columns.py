@@ -17,7 +17,13 @@ from app.utils.security import QUERY_PARSE_ERROR_DETAIL, prepare_query_expressio
 logger = get_logger(__name__)
 
 
-def apply_filter(df: pd.DataFrame, column: str, condition: str, value: str) -> pd.DataFrame:
+def apply_filter(
+    df: pd.DataFrame,
+    column: str,
+    condition: str,
+    value: str,
+    numeric_text: str | None = "display",
+) -> pd.DataFrame:
     """Filter DataFrame rows by a column condition.
 
     Automatically casts value to float for numeric columns.
@@ -28,6 +34,9 @@ def apply_filter(df: pd.DataFrame, column: str, condition: str, value: str) -> p
         column: Column name to filter on.
         condition: One of '=', '!=', '>', '<', '>=', '<=', 'contains'.
         value: The comparison value (as string, cast if needed).
+        numeric_text: ``"display"`` removes the artificial trailing ``.0`` when
+            searching whole-number floats. ``None`` preserves the historical
+            float representation for replaying older saved filters.
 
     Returns:
         Filtered DataFrame.
@@ -94,7 +103,14 @@ def apply_filter(df: pd.DataFrame, column: str, condition: str, value: str) -> p
         "<": lambda col, val: df[col < val],
         ">=": lambda col, val: df[col >= val],
         "<=": lambda col, val: df[col <= val],
-        "contains": lambda col, val: df[col.astype(str).str.contains(val, na=False, case=False, regex=False)],
+        "contains": lambda col, val: df[
+            col.notna()
+            & (
+                col.astype(str).str.replace(r"\.0$", "", regex=True)
+                if numeric_text == "display" and pd.api.types.is_float_dtype(col.dtype)
+                else col.astype(str)
+            ).str.contains(val, na=False, case=False, regex=False)
+        ],
     }
 
     condition_str = condition.value if hasattr(condition, "value") else str(condition)

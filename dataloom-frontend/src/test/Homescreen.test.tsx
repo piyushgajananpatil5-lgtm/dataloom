@@ -652,7 +652,7 @@ describe("HomeScreen - Upload flow", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("surfaces the backend detail message and stays put when the upload fails", async () => {
+  it("surfaces the backend detail and preserves the form when the upload fails", async () => {
     vi.mocked(api.uploadProject).mockRejectedValue({
       response: { data: { detail: "Unsupported file encoding" } },
     });
@@ -667,6 +667,31 @@ describe("HomeScreen - Upload flow", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Unsupported file encoding");
     expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByTestId("project-modal")).toBeInTheDocument();
+    expect(screen.getByTestId("project-name-input")).toHaveValue("Sales Analysis Q1");
+    expect(screen.getByTestId("project-description-input")).toHaveValue("Quarterly sales figures");
+    expect(screen.getByText("sales.csv")).toBeInTheDocument();
+    expect(screen.getByTestId("submit-project")).toBeEnabled();
+  });
+
+  it("normalizes validation error arrays before showing an upload toast", async () => {
+    vi.mocked(api.uploadProject).mockRejectedValue({
+      response: {
+        data: {
+          detail: [{ loc: ["body", "file"], msg: "Invalid file contents", type: "value_error" }],
+        },
+      },
+    });
+
+    await openModal();
+    fillDetails();
+    selectFile("sales.csv");
+    await waitFor(() => expect(screen.getByTestId("submit-project")).toBeEnabled());
+
+    fireEvent.click(screen.getByTestId("submit-project"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid file contents");
+    expect(screen.getByTestId("project-modal")).toBeInTheDocument();
   });
 
   it("falls back to a generic message when the failure carries no detail", async () => {

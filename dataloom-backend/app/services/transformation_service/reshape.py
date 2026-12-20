@@ -72,9 +72,9 @@ def pivot_table(
 
     try:
         if col:
-            result = pd.pivot_table(df, index=index_cols, values=val, columns=col, aggfunc=aggfunc_str)
+            result = pd.pivot_table(df, index=index_cols, values=val, columns=col, aggfunc=aggfunc_str, dropna=False)
         else:
-            result = pd.pivot_table(df, index=index_cols, values=val, aggfunc=aggfunc_str)
+            result = pd.pivot_table(df, index=index_cols, values=val, aggfunc=aggfunc_str, dropna=False)
         result.columns = [str(c) for c in result.columns]
         # Pivot column values are stringified for the result, so values that
         # differ only by type (1 and "1", e.g. from a JSON upload whose
@@ -204,7 +204,7 @@ def group_by(df: pd.DataFrame, columns: list[str], agg_column: str, agg_function
             )
 
     try:
-        result = df.groupby(columns, as_index=False)[agg_column].agg(agg_function_str)
+        result = df.groupby(columns, as_index=False, dropna=False)[agg_column].agg(agg_function_str)
     except (TypeError, ValueError) as exc:
         raise TransformationError(f"Cannot aggregate column '{agg_column}' with '{agg_function_str}': {exc}") from exc
 

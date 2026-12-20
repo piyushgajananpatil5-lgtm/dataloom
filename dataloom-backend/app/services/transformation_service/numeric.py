@@ -651,11 +651,16 @@ def math_transform(
                 f"Function 'exp' caused numerical overflow on column '{column}'. Values exceed maximum float limit."
             )
     elif func_str == "abs":
-        if pd.api.types.is_integer_dtype(series_numeric) and (series_numeric == -9223372036854775808).any():
-            raise TransformationError(
-                f"Cannot compute 'abs' on column '{column}': contains -9223372036854775808 (INT64_MIN), "
-                "which overflows 64-bit signed integer limits."
-            )
+        if pd.api.types.is_signed_integer_dtype(series_numeric):
+            numpy_dtype = getattr(series_numeric.dtype, "numpy_dtype", series_numeric.dtype)
+            integer_info = np.iinfo(numpy_dtype)
+            if (series_numeric == integer_info.min).any():
+                if integer_info.bits >= 64:
+                    raise TransformationError(
+                        f"Cannot compute 'abs' on column '{column}': contains -9223372036854775808 (INT64_MIN), "
+                        "which overflows 64-bit signed integer limits."
+                    )
+                series_numeric = series_numeric.astype("Int64")
         computed = series_numeric.abs()
     else:
         raise TransformationError(f"Unknown math function: '{func}'. Supported functions: {sorted(valid_funcs)}")

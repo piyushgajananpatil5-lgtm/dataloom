@@ -3,7 +3,7 @@
 import math
 import uuid
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -16,6 +16,12 @@ class FilterParameters(BaseModel):
     column: str
     condition: FilterCondition
     value: str
+    numeric_text: Literal["display"] | None = None
+
+    @model_validator(mode="after")
+    def set_numeric_text_format(self):
+        self.numeric_text = "display" if self.condition == FilterCondition.CONTAINS else None
+        return self
 
 
 class SortCriterion(BaseModel):
